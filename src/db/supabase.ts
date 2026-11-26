@@ -10,23 +10,33 @@ if (!supabaseUrl || !supabaseAnonKey) {
   );
 }
 
-// Extract project ref for consistent storage key
-const projectRef = new URL(supabaseUrl).hostname.split('.')[0];
+// Extract project ref from the ANON KEY JWT (not the URL hostname),
+// because the two must match for Supabase token refresh to work correctly.
+// The URL hostname and JWT ref MUST refer to the same Supabase project.
+function getProjectRefFromKey(key: string): string {
+  try {
+    const payload = JSON.parse(atob(key.split('.')[1]));
+    return payload.ref || new URL(supabaseUrl).hostname.split('.')[0];
+  } catch {
+    return new URL(supabaseUrl).hostname.split('.')[0];
+  }
+}
+
+const projectRef = getProjectRefFromKey(supabaseAnonKey);
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
     // Persist session in localStorage so it survives tab/browser close
     persistSession: true,
-    // Use Supabase's default storage (localStorage wrapper with edge-case handling)
-    // Do NOT set storage: window.localStorage — it bypasses internal session management
-    // Use a consistent storage key
+    // storageKey derived from the JWT ref so it stays consistent
+    // even if the project URL changes (e.g. custom domains)
     storageKey: `sb-${projectRef}-auth-token`,
     // Automatically refresh the JWT before it expires
     autoRefreshToken: true,
     // Detect OAuth callback tokens in the URL
     detectSessionInUrl: true,
-    // Use implicit flow (default) — PKCE uses sessionStorage for code verifiers
-    // which gets cleared when browser closes, causing session loss
+    // Use implicit flow — PKCE uses sessionStorage for code verifiers
+    // which gets wiped when the browser closes, causing session loss on reopen
     flowType: 'implicit',
   },
 });
