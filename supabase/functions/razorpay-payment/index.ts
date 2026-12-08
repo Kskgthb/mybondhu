@@ -1,6 +1,3 @@
-import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
-
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-razorpay-signature",
@@ -38,13 +35,13 @@ function timingSafeEqual(a: string, b: string): boolean {
   return mismatch === 0;
 }
 
-serve(async (req) => {
+Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
 
   try {
-    const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+    const supabaseUrl = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/$/, "");
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
     const razorpayKeyId = Deno.env.get("RAZORPAY_KEY_ID") ?? "";
     const razorpayKeySecret = Deno.env.get("RAZORPAY_KEY_SECRET") ?? "";
@@ -63,43 +60,61 @@ serve(async (req) => {
       );
     }
 
-    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
     const url = new URL(req.url);
     const action = url.searchParams.get("action") ?? "";
 
-    // Authenticate caller JWT for interactive endpoints
+    // 1. Authenticate caller JWT via Supabase Auth REST API
     const authHeader = req.headers.get("Authorization") ?? "";
     const token = authHeader.replace(/^Bearer\s+/i, "").trim();
     if (!token) {
       return jsonResponse({ success: false, error: "Missing authorization token" }, 401);
     }
 
-    const {
-      data: { user },
-      error: authError,
-    } = await supabaseAdmin.auth.getUser(token);
+    const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        apikey: serviceRoleKey,
+      },
+    });
 
-    if (authError || !user) {
+    if (!userRes.ok) {
+      return jsonResponse({ success: false, error: "Unauthorized" }, 401);
+    }
+
+    const user = await userRes.json();
+    if (!user?.id) {
       return jsonResponse({ success: false, error: "Unauthorized" }, 401);
     }
 
     const body = await req.json();
     const basicAuth = "Basic " + btoa(`${razorpayKeyId}:${razorpayKeySecret}`);
+    const dbHeaders = {
+      apikey: serviceRoleKey,
+      Authorization: `Bearer ${serviceRoleKey}`,
+      "Content-Type": "application/json",
+    };
 
     if (action === "create-order") {
-      const taskId = body?.taskId;
+      const taskId = String(body?.taskId ?? "").trim();
       if (!taskId) {
         return jsonResponse({ success: false, error: "taskId is required" }, 400);
       }
 
       // Fetch task strictly from DB — never trust client-supplied amount
-      const { data: task, error: taskError } = await supabaseAdmin
-        .from("tasks")
-        .select("id, title, amount, poster_id, status, payment_status, payment_verified")
-        .eq("id", taskId)
-        .maybeSingle();
+      const taskRes = await fetch(
+        `${supabaseUrl}/rest/v1/tasks?id=eq.${encodeURIComponent(taskId)}&select=id,title,amount,poster_id,status,payment_status,payment_verified&limit=1`,
+        { headers: dbHeaders }
+      );
 
-      if (taskError || !task) {
+      if (!taskRes.ok) {
+        const errText = await taskRes.text();
+        console.error("Task lookup failed:", errText);
+        return jsonResponse({ success: false, error: "Failed to lookup task" }, 500);
+      }
+
+      const taskRows = await taskRes.json();
+      const task = Array.isArray(taskRows) ? taskRows[0] : null;
+      if (!task) {
         return jsonResponse({ success: false, error: "Task not found" }, 404);
       }
 
@@ -129,7 +144,7 @@ serve(async (req) => {
         body: JSON.stringify({
           amount: amountInPaise,
           currency: "INR",
-          receipt: `task_${task.id.replace(/-/g, "").slice(0, 32)}`,
+          receipt: `task_${String(task.id).replace(/-/g, "").slice(0, 32)}`,
           notes: {
             task_id: task.id,
             poster_id: user.id,
@@ -148,17 +163,28 @@ serve(async (req) => {
       }
 
       // Bind this Razorpay order ID to the task on the server
-      const { error: updateErr } = await supabaseAdmin
-        .from("tasks")
-        .update({
-          razorpay_order_id: order.id,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", task.id);
+      const updateRes = await fetch(
+        `${supabaseUrl}/rest/v1/tasks?id=eq.${encodeURIComponent(task.id)}`,
+        {
+          method: "PATCH",
+          headers: { ...dbHeaders, Prefer: "return=minimal" },
+          body: JSON.stringify({
+            razorpay_order_id: order.id,
+            updated_at: new Date().toISOString(),
+          }),
+        }
+      );
 
-      if (updateErr) {
-        console.error("Failed to save razorpay_order_id:", updateErr);
-        return jsonResponse({ success: false, error: "Failed to record payment order" }, 500);
+      if (!updateRes.ok) {
+        const updateErrText = await updateRes.text();
+        console.error("Failed to save razorpay_order_id:", updateErrText);
+        return jsonResponse(
+          {
+            success: false,
+            error: "Failed to record payment order. Make sure razorpay_payment_gate.sql has been run in SQL Editor.",
+          },
+          500
+        );
       }
 
       return jsonResponse({
@@ -176,13 +202,18 @@ serve(async (req) => {
         return jsonResponse({ success: false, error: "Missing payment verification fields" }, 400);
       }
 
-      const { data: task, error: taskError } = await supabaseAdmin
-        .from("tasks")
-        .select("id, amount, poster_id, razorpay_order_id, payment_status")
-        .eq("id", taskId)
-        .maybeSingle();
+      const taskRes = await fetch(
+        `${supabaseUrl}/rest/v1/tasks?id=eq.${encodeURIComponent(String(taskId))}&select=id,amount,poster_id,razorpay_order_id,payment_status&limit=1`,
+        { headers: dbHeaders }
+      );
 
-      if (taskError || !task) {
+      if (!taskRes.ok) {
+        return jsonResponse({ success: false, error: "Failed to lookup task" }, 500);
+      }
+
+      const taskRows = await taskRes.json();
+      const task = Array.isArray(taskRows) ? taskRows[0] : null;
+      if (!task) {
         return jsonResponse({ success: false, error: "Task not found" }, 404);
       }
 
@@ -204,9 +235,10 @@ serve(async (req) => {
       }
 
       // 2. Cross-check payment status & exact amount directly with Razorpay API
-      const payRes = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(razorpay_payment_id)}`, {
-        headers: { Authorization: basicAuth },
-      });
+      const payRes = await fetch(
+        `https://api.razorpay.com/v1/payments/${encodeURIComponent(String(razorpay_payment_id))}`,
+        { headers: { Authorization: basicAuth } }
+      );
       const payment = await payRes.json();
       const expectedPaise = Math.round(Number(task.amount) * 100);
 
@@ -221,18 +253,23 @@ serve(async (req) => {
       }
 
       // 3. Mark payment_status = 'completed' using service_role (unlocks 6-digit code via RPC)
-      const { error: markErr } = await supabaseAdmin
-        .from("tasks")
-        .update({
-          payment_status: "completed",
-          razorpay_payment_id,
-          razorpay_signature,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", task.id);
+      const markRes = await fetch(
+        `${supabaseUrl}/rest/v1/tasks?id=eq.${encodeURIComponent(task.id)}`,
+        {
+          method: "PATCH",
+          headers: { ...dbHeaders, Prefer: "return=minimal" },
+          body: JSON.stringify({
+            payment_status: "completed",
+            razorpay_payment_id,
+            razorpay_signature,
+            updated_at: new Date().toISOString(),
+          }),
+        }
+      );
 
-      if (markErr) {
-        console.error("Failed to mark payment completed:", markErr);
+      if (!markRes.ok) {
+        const markErrText = await markRes.text();
+        console.error("Failed to mark payment completed:", markErrText);
         return jsonResponse({ success: false, error: "Database update failed after verification" }, 500);
       }
 
