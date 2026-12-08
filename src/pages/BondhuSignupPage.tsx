@@ -27,7 +27,7 @@ import {
   FileCheck,
   Gift
 } from 'lucide-react';
-import { EXPERTISE_DOMAINS } from '@/constants/expertise';
+import { EXPERTISE_DOMAINS, isExpertiseLive } from '@/constants/expertise';
 import { BondhuSignupData, BondhuSignupStep1, BondhuSignupStep2, BondhuSignupStep3 } from '@/types/types';
 import { uploadDocument, formatFileSize, UploadProgress } from '@/utils/fileUpload';
 import { supabase } from '@/db/supabase';
@@ -233,6 +233,7 @@ export default function BondhuSignupPage() {
   };
 
   const toggleExpertise = (expertiseId: string) => {
+    if (!isExpertiseLive(expertiseId)) return;
     setStep3Data(prev => {
       const expertise = prev.expertise.includes(expertiseId)
         ? prev.expertise.filter(id => id !== expertiseId)
@@ -594,6 +595,7 @@ export default function BondhuSignupPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {EXPERTISE_DOMAINS.map((domain) => {
           const Icon = domain.icon;
+          const isLive = isExpertiseLive(domain.id);
           const isSelected = step3Data.expertise.includes(domain.id);
 
           return (
@@ -601,24 +603,30 @@ export default function BondhuSignupPage() {
               key={domain.id}
               onClick={() => toggleExpertise(domain.id)}
               className={`
-                border-2 rounded-lg p-4 cursor-pointer transition-all
-                ${isSelected 
-                  ? 'border-primary bg-primary/5' 
-                  : 'border-border hover:border-primary/50'
+                border-2 rounded-lg p-4 transition-all
+                ${!isLive
+                  ? 'opacity-40 grayscale cursor-not-allowed bg-muted/40 border-border/60'
+                  : isSelected 
+                    ? 'cursor-pointer border-primary bg-primary/5' 
+                    : 'cursor-pointer border-border hover:border-primary/50'
                 }
               `}
             >
               <div className="flex items-start gap-3">
                 <div className={`
                   p-2 rounded-lg
-                  ${isSelected ? 'bg-primary text-primary-foreground' : 'bg-muted'}
+                  ${isSelected && isLive ? 'bg-primary text-primary-foreground' : 'bg-muted'}
                 `}>
                   <Icon className="h-5 w-5" />
                 </div>
                 <div className="flex-1">
                   <div className="flex items-center justify-between">
                     <h4 className="font-medium text-sm">{domain.label}</h4>
-                    {isSelected && <CheckCircle2 className="h-4 w-4 text-primary" />}
+                    {!isLive ? (
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 font-bold uppercase">
+                        Soon
+                      </span>
+                    ) : isSelected && <CheckCircle2 className="h-4 w-4 text-primary" />}
                   </div>
                   <p className="text-xs text-muted-foreground mt-1">{domain.description}</p>
                 </div>

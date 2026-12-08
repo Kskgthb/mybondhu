@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { toast } from 'sonner';
 import { Loader2, MapPin, X } from 'lucide-react';
 import type { TaskUrgency } from '@/types/types';
-import { categories } from '@/lib/categories';
+import { categories, isCategoryLive } from '@/lib/categories';
 import { reverseGeocode } from '@/lib/googleMaps';
 import { generateUPIQRData } from '@/services/paymentService';
 import { useCampus } from '@/contexts/CampusContext';
@@ -59,6 +59,11 @@ export default function TaskPostDialog({ open, onOpenChange, onSuccess }: TaskPo
 
     if (!formData.category) {
       toast.error('Please select a category');
+      return;
+    }
+
+    if (!isCategoryLive(formData.category)) {
+      toast.error('Only Academic, Personal, Tech, and Creative domains are currently live.');
       return;
     }
 
@@ -277,11 +282,20 @@ export default function TaskPostDialog({ open, onOpenChange, onSuccess }: TaskPo
                 <SelectContent>
                   {categories.map(cat => {
                     const Icon = cat.icon;
+                    const isLive = isCategoryLive(cat.value);
                     return (
-                      <SelectItem key={cat.value} value={cat.value}>
+                      <SelectItem
+                        key={cat.value}
+                        value={cat.value}
+                        disabled={!isLive}
+                        className={!isLive ? 'opacity-45 grayscale cursor-not-allowed' : undefined}
+                      >
                         <div className="flex items-center gap-2">
                           <Icon className="h-4 w-4" />
                           <span>{cat.label}</span>
+                          {!isLive && (
+                            <span className="text-[10px] text-muted-foreground font-medium ml-1">(Soon)</span>
+                          )}
                         </div>
                       </SelectItem>
                     );

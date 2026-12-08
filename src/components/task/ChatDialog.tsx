@@ -4,7 +4,6 @@ import { messagesApi } from '@/db/api';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
 import {
   Send, MessageCircle, Paperclip, Camera, Image as ImageIcon,
@@ -156,10 +155,20 @@ function FilePreview({ url, fileName, fileSize, isOwn }: {
 function UploadPreview({
   file, type, onRemove, uploading,
 }: { file: File; type: 'image' | 'video' | 'file'; onRemove: () => void; uploading: boolean }) {
-  const previewUrl = type === 'image' || type === 'video' ? URL.createObjectURL(file) : null;
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (type !== 'image' && type !== 'video') {
+      setPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file, type]);
 
   return (
-    <div className="relative mx-3 mb-2 p-3 bg-muted/50 rounded-xl border border-border animate-in slide-in-from-bottom-2 duration-200">
+    <div className="flex-shrink-0 relative mx-3 mb-2 p-3 bg-muted/50 rounded-xl border border-border animate-in slide-in-from-bottom-2 duration-200">
       <div className="flex items-center gap-3">
         {type === 'image' && previewUrl ? (
           <img src={previewUrl} alt="Preview" className="h-16 w-16 rounded-lg object-cover" />
@@ -207,6 +216,7 @@ export default function ChatDialog({ open, onOpenChange, taskId, otherUserName }
   const [pendingFile, setPendingFile] = useState<{ file: File; type: 'image' | 'video' | 'file' } | null>(null);
   const [uploading, setUploading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
@@ -217,8 +227,8 @@ export default function ChatDialog({ open, onOpenChange, taskId, otherUserName }
     loadMessages();
 
     const channel = messagesApi.subscribeToMessages(taskId, (message) => {
-      setMessages((prev) => [...prev, message]);
-      scrollToBottom();
+      setMessages((prev) => (prev.some((m) => m.id === message.id) ? prev : [...prev, message]));
+      scrollToBottom('smooth');
     });
 
     return () => {
@@ -227,7 +237,7 @@ export default function ChatDialog({ open, onOpenChange, taskId, otherUserName }
   }, [open, taskId]);
 
   useEffect(() => {
-    scrollToBottom();
+    scrollToBottom(messages.length > 0 ? 'smooth' : 'auto');
   }, [messages]);
 
   // Close attach menu when clicking outside
@@ -256,12 +266,17 @@ export default function ChatDialog({ open, onOpenChange, taskId, otherUserName }
     }
   };
 
-  const scrollToBottom = () => {
-    setTimeout(() => {
-      if (scrollRef.current) {
-        scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+  const scrollToBottom = (behavior: ScrollBehavior = 'smooth') => {
+    requestAnimationFrame(() => {
+      if (messagesEndRef.current) {
+        messagesEndRef.current.scrollIntoView({ behavior, block: 'end' });
+      } else if (scrollRef.current) {
+        scrollRef.current.scrollTo({
+          top: scrollRef.current.scrollHeight,
+          behavior,
+        });
       }
-    }, 50);
+    });
   };
 
   // ── Text message ──────────────────────────────────────────────────────
@@ -386,10 +401,10 @@ export default function ChatDialog({ open, onOpenChange, taskId, otherUserName }
 
         {/* Text / caption */}
         {hasText && (
-          <p className="text-sm">{message.message}</p>
+          <p className="text-sm break-words whitespace-pre-wrap">{message.message}</p>
         )}
         {!hasText && !hasAttachment && (
-          <p className="text-sm">{message.message}</p>
+          <p className="text-sm break-words whitespace-pre-wrap">{message.message}</p>
         )}
       </>
     );
@@ -397,23 +412,27 @@ export default function ChatDialog({ open, onOpenChange, taskId, otherUserName }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl h-[85vh] sm:h-[600px] flex flex-col p-0 gap-0 overflow-hidden">
+      <DialogContent className="max-w-2xl h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] sm:h-[600px] sm:max-h-[85dvh] !flex flex-col p-0 gap-0 overflow-hidden">
         {/* ── Header ─────────────────────────────────────────────────────── */}
-        <DialogHeader className="px-5 py-3.5 border-b bg-background/95 backdrop-blur-sm">
+        <DialogHeader className="flex-shrink-0 px-5 py-3.5 pr-12 border-b bg-background/95 backdrop-blur-sm text-left">
           <DialogTitle className="flex items-center gap-2 text-base">
-            <div className="h-8 w-8 rounded-full bg-primary/15 flex items-center justify-center text-primary">
+            <div className="h-8 w-8 rounded-full bg-primary/15 flex items-center justify-center text-primary flex-shrink-0">
               <MessageCircle className="h-4 w-4" />
             </div>
-            Chat with {otherUserName}
+            <span className="truncate">Chat with {otherUserName}</span>
           </DialogTitle>
           <DialogDescription className="text-xs">
             Share messages, photos, documents & videos
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex-1 flex flex-col min-h-0">
+        <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
           {/* ── Messages Area ──────────────────────────────────────────── */}
-          <ScrollArea className="flex-1 px-4 py-3" ref={scrollRef}>
+          <div
+            ref={scrollRef}
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain scroll-smooth px-4 py-3 touch-pan-y"
+            style={{ WebkitOverflowScrolling: 'touch' }}
+          >
             {loading ? (
               <div className="flex items-center justify-center h-full py-12">
                 <Loader2 className="h-6 w-6 animate-spin text-primary" />
@@ -427,7 +446,7 @@ export default function ChatDialog({ open, onOpenChange, taskId, otherUserName }
                 <p className="text-xs text-muted-foreground/60 mt-1">Start the conversation!</p>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-3 pb-2">
                 {messages.map((message) => {
                   const isOwn = message.sender_id === user?.id;
                   return (
@@ -436,7 +455,7 @@ export default function ChatDialog({ open, onOpenChange, taskId, otherUserName }
                       className={`flex ${isOwn ? 'justify-end' : 'justify-start'}`}
                     >
                       <div
-                        className={`max-w-[75%] rounded-2xl px-3.5 py-2.5 space-y-1.5 ${
+                        className={`max-w-[80%] sm:max-w-[75%] rounded-2xl px-3.5 py-2.5 space-y-1.5 ${
                           isOwn
                             ? 'bg-primary text-primary-foreground rounded-br-md'
                             : 'bg-muted rounded-bl-md'
@@ -454,13 +473,14 @@ export default function ChatDialog({ open, onOpenChange, taskId, otherUserName }
                     </div>
                   );
                 })}
+                <div ref={messagesEndRef} className="h-1" />
               </div>
             )}
-          </ScrollArea>
+          </div>
 
           {/* ── Quick Messages ─────────────────────────────────────────── */}
-          <div className="px-4 py-2 border-t border-border/50">
-            <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-hide">
+          <div className="flex-shrink-0 px-4 py-2 border-t border-border/50 bg-background">
+            <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-hide touch-pan-x">
               {QUICK_MESSAGES.map((msg) => (
                 <Badge
                   key={msg}
@@ -488,7 +508,7 @@ export default function ChatDialog({ open, onOpenChange, taskId, otherUserName }
           {showAttachMenu && (
             <div
               data-attach-menu
-              className="mx-3 mb-2 p-2 bg-card rounded-2xl border border-border shadow-lg animate-in slide-in-from-bottom-3 duration-200 grid grid-cols-2 gap-1.5"
+              className="flex-shrink-0 mx-3 mb-2 p-2 bg-card rounded-2xl border border-border shadow-lg animate-in slide-in-from-bottom-3 duration-200 grid grid-cols-2 gap-1.5"
             >
               <AttachOption
                 icon={<Camera className="h-5 w-5" />}
@@ -522,7 +542,7 @@ export default function ChatDialog({ open, onOpenChange, taskId, otherUserName }
           )}
 
           {/* ── Input Bar ──────────────────────────────────────────────── */}
-          <form onSubmit={handleSubmit} className="flex items-center gap-2 px-3 py-3 border-t bg-background">
+          <form onSubmit={handleSubmit} className="flex-shrink-0 flex items-center gap-2 px-3 py-3 border-t bg-background">
             {/* Attach button */}
             <button
               type="button"

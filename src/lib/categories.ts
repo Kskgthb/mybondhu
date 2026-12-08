@@ -18,6 +18,17 @@ export interface Category {
   icon: LucideIcon;
 }
 
+export const LIVE_CATEGORIES = [
+  'academic_help',
+  'personal_task',
+  'technical_support',
+  'creative_services',
+] as const;
+
+export const isCategoryLive = (value: string): boolean => {
+  return (LIVE_CATEGORIES as readonly string[]).includes(value);
+};
+
 export const categories: Category[] = [
   {
     value: 'academic_help',
@@ -28,6 +39,16 @@ export const categories: Category[] = [
     value: 'personal_task',
     label: 'Personal Task',
     icon: User,
+  },
+  {
+    value: 'technical_support',
+    label: 'Technical Support',
+    icon: Wrench,
+  },
+  {
+    value: 'creative_services',
+    label: 'Creative Services',
+    icon: Palette,
   },
   {
     value: 'event_planning',
@@ -43,16 +64,6 @@ export const categories: Category[] = [
     value: 'companionship',
     label: 'Companionship',
     icon: Users,
-  },
-  {
-    value: 'technical_support',
-    label: 'Technical Support',
-    icon: Wrench,
-  },
-  {
-    value: 'creative_services',
-    label: 'Creative Services',
-    icon: Palette,
   },
   {
     value: 'sports_fitness',

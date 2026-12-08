@@ -10,8 +10,12 @@ import {
   Dumbbell, 
   ChefHat, 
   Plane,
-  Flame
+  Flame,
+  Wrench
 } from 'lucide-react';
+import { isCategoryLive } from './categories';
+
+export { isCategoryLive };
 
 export interface SubCategory {
   label: string;
@@ -51,6 +55,50 @@ export const categoryData: CategoryData[] = [
       { label: 'Presentation Creation' },
       { label: 'Coding Help' },
       { label: 'Research Assistance' }
+    ]
+  },
+  {
+    value: 'personal_task',
+    label: 'Personal Tasks',
+    emoji: '🧾',
+    icon: ClipboardList,
+    color: '#8B5CF6',
+    bgColor: 'bg-purple-50',
+    image: 'https://miaoda-conversation-file.s3cdn.medo.dev/user-83dmrzia70g0/conv-83dmv202aiv4/20251212/file-86hvoljgwf0g.png',
+    description: 'Help with daily chores and errands',
+    subcategories: [
+      { label: 'Bill Payments' },
+      { label: 'Document Work' },
+      { label: 'Online Form Filling' },
+      { label: 'Appointment Booking' },
+      { label: 'Queue Standing' },
+      { label: 'Personal Assistant' },
+      { label: 'Errand Running' },
+      { label: 'Reminder Setup' },
+      { label: 'Shopping Help' },
+      { label: 'Delivery Handling' }
+    ]
+  },
+  {
+    value: 'technical_support',
+    label: 'Tech',
+    emoji: '💻',
+    icon: Wrench,
+    color: '#6366F1',
+    bgColor: 'bg-indigo-50',
+    image: '/trending-services.png',
+    description: 'Software setup, coding help, and IT troubleshooting',
+    subcategories: [
+      { label: 'Software Installation' },
+      { label: 'Coding & Debugging' },
+      { label: 'Laptop / PC Setup' },
+      { label: 'AI Tools Help' },
+      { label: 'Website Support' },
+      { label: 'App Troubleshooting' },
+      { label: 'Wi-Fi & Network Help' },
+      { label: 'Data Backup & Recovery' },
+      { label: 'Presentation Tech Setup' },
+      { label: 'Gadget Assistance' }
     ]
   },
   {
@@ -161,28 +209,6 @@ export const categoryData: CategoryData[] = [
       { label: 'Emotional Support' },
       { label: 'Hobby Partner' },
       { label: 'Senior Assistance' }
-    ]
-  },
-  {
-    value: 'personal_task',
-    label: 'Personal Tasks',
-    emoji: '🧾',
-    icon: ClipboardList,
-    color: '#8B5CF6',
-    bgColor: 'bg-purple-50',
-    image: 'https://miaoda-conversation-file.s3cdn.medo.dev/user-83dmrzia70g0/conv-83dmv202aiv4/20251212/file-86hvoljgwf0g.png',
-    description: 'Help with daily chores and errands',
-    subcategories: [
-      { label: 'Bill Payments' },
-      { label: 'Document Work' },
-      { label: 'Online Form Filling' },
-      { label: 'Appointment Booking' },
-      { label: 'Queue Standing' },
-      { label: 'Personal Assistant' },
-      { label: 'Errand Running' },
-      { label: 'Reminder Setup' },
-      { label: 'Shopping Help' },
-      { label: 'Delivery Handling' }
     ]
   },
   {

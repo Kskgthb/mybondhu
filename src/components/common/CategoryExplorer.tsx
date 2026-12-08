@@ -1,14 +1,19 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { categoryData } from '@/lib/categoryData';
+import { categoryData, isCategoryLive } from '@/lib/categoryData';
+import { toast } from 'sonner';
 
 export default function CategoryExplorer() {
   const navigate = useNavigate();
-  // Default to the first category (Academic)
+  // Default to the first live category (Academic)
   const [selectedCategoryValue, setSelectedCategoryValue] = useState(categoryData[0].value);
   const [showAll, setShowAll] = useState(false);
 
-  const handleCategoryChange = (value: string) => {
+  const handleCategoryChange = (value: string, label: string) => {
+    if (!isCategoryLive(value)) {
+      toast.info(`${label} is coming soon! Currently Academic, Personal, Tech & Creative are live.`);
+      return;
+    }
     setSelectedCategoryValue(value);
     setShowAll(false); // Reset on category change
   };
@@ -25,28 +30,50 @@ export default function CategoryExplorer() {
         <div className="flex overflow-x-auto hide-scrollbar gap-2 pb-4 snap-x">
           {categoryData.map((category) => {
             const isSelected = category.value === selectedCategoryValue;
+            const isLive = isCategoryLive(category.value);
             const Icon = category.icon;
             
             return (
               <button
                 key={category.value}
-                onClick={() => handleCategoryChange(category.value)}
+                onClick={() => handleCategoryChange(category.value, category.label)}
+                aria-disabled={!isLive}
                 className={`flex flex-col items-center justify-center min-w-[80px] sm:min-w-[100px] py-3 px-2 snap-center transition-all duration-300 relative group
-                  ${isSelected ? 'text-green-600' : 'text-slate-500 hover:text-slate-800'}`}
+                  ${!isLive
+                    ? 'opacity-40 grayscale cursor-not-allowed text-slate-400'
+                    : isSelected
+                      ? 'text-green-600 cursor-pointer'
+                      : 'text-slate-500 hover:text-slate-800 cursor-pointer'
+                  }`}
               >
                 {/* Icon Background Blob */}
                 <div 
-                  className={`w-14 h-14 sm:w-16 sm:h-16 rounded-3xl flex items-center justify-center mb-2 transition-all duration-300
-                    ${isSelected ? 'bg-green-100/80 scale-110 shadow-sm' : 'bg-transparent group-hover:bg-slate-100'}`}
+                  className={`w-14 h-14 sm:w-16 sm:h-16 rounded-3xl flex items-center justify-center mb-2 transition-all duration-300 relative
+                    ${!isLive
+                      ? 'bg-slate-200/70'
+                      : isSelected
+                        ? 'bg-green-100/80 scale-110 shadow-sm'
+                        : 'bg-transparent group-hover:bg-slate-100'
+                    }`}
                   style={isSelected ? {} : { borderRadius: '40% 60% 70% 30% / 40% 50% 60% 50%' }}
                 >
                   <Icon 
-                    className={`w-6 h-6 sm:w-7 sm:h-7 transition-all duration-300 ${isSelected ? 'text-green-600 drop-shadow-sm' : 'text-slate-500 group-hover:text-slate-800'}`} 
+                    className={`w-6 h-6 sm:w-7 sm:h-7 transition-all duration-300 ${
+                      !isLive
+                        ? 'text-slate-400'
+                        : isSelected
+                          ? 'text-green-600 drop-shadow-sm'
+                          : 'text-slate-500 group-hover:text-slate-800'
+                    }`} 
                     strokeWidth={isSelected ? 2.5 : 2}
                   />
-                  {['academic_help', 'creative_services', 'personal_task', 'event_planning', 'trending'].includes(category.value) && (
+                  {isLive ? (
                     <div className="absolute -top-1 -right-1 bg-red-500 text-[8px] font-black text-white px-1.5 py-0.5 rounded-full uppercase tracking-tighter animate-pulse shadow-sm border border-white z-20">
                       Live
+                    </div>
+                  ) : (
+                    <div className="absolute -top-1 -right-1 bg-slate-300 text-[7px] font-bold text-slate-600 px-1.5 py-0.5 rounded-full uppercase tracking-tighter border border-white z-20">
+                      Soon
                     </div>
                   )}
                 </div>
@@ -57,7 +84,7 @@ export default function CategoryExplorer() {
                 </span>
 
                 {/* Active Indicator Underline */}
-                {isSelected && (
+                {isSelected && isLive && (
                   <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-12 h-1 bg-green-500 rounded-t-full" />
                 )}
               </button>

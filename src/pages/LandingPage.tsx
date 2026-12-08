@@ -8,7 +8,7 @@ import AnimatedPostTitle from '@/components/common/AnimatedPostTitle';
 import CategoryMapExplorer from '@/components/common/CategoryMapExplorer';
 import Logo from '@/components/common/Logo';
 import CategoryCard from '@/components/common/CategoryCard';
-import { categoryData } from '@/lib/categoryData';
+import { categoryData, isCategoryLive } from '@/lib/categoryData';
 import Footer from '@/components/common/Footer';
 import CategoryExplorer from '@/components/common/CategoryExplorer';
 import { HomeBannerCarousel } from '@/components/common/HomeBannerCarousel';
@@ -99,14 +99,19 @@ export default function LandingPage() {
                 <select 
                   className="w-full bg-transparent border-none outline-none text-sm md:text-base text-slate-600 cursor-pointer h-full"
                   onChange={(e) => {
-                    if (e.target.value) navigate('/signup');
+                    if (e.target.value && isCategoryLive(e.target.value)) navigate('/signup');
                   }}
                   defaultValue=""
                 >
                   <option value="" disabled>All Domains</option>
-                  {categoryData.map(c => (
-                    <option key={c.value} value={c.value}>{c.label}</option>
-                  ))}
+                  {categoryData.map(c => {
+                    const live = isCategoryLive(c.value);
+                    return (
+                      <option key={c.value} value={c.value} disabled={!live} style={!live ? { color: '#94a3b8' } : undefined}>
+                        {c.label}{!live ? ' (Soon)' : ''}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
               <button 
@@ -122,7 +127,7 @@ export default function LandingPage() {
             {/* Quick Links */}
             <div className="flex flex-wrap items-center justify-center gap-2 mt-6">
               <span className="text-sm font-medium text-slate-500 mr-2">Popular:</span>
-              {categoryData.slice(0, 4).map((category) => (
+              {categoryData.filter(c => isCategoryLive(c.value)).map((category) => (
                 <button
                   key={category.value}
                   onClick={() => navigate('/signup')}

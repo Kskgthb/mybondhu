@@ -2,10 +2,11 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, ChevronRight, Compass } from 'lucide-react';
-import { categoryData, type CategoryData } from '@/lib/categoryData';
+import { categoryData, isCategoryLive, type CategoryData } from '@/lib/categoryData';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import Lottie from 'lottie-react';
+import { toast } from 'sonner';
 
 // Custom Map Pin Component - Mobile Friendly
 const MapMarker = ({ 
@@ -20,43 +21,51 @@ const MapMarker = ({
   position: { top: string; left: string };
 }) => {
   const Icon = category.icon;
+  const isLive = isCategoryLive(category.value);
+  const pinColor = isLive ? category.color : '#94a3b8';
   
   return (
     <motion.div
       initial={{ scale: 0, opacity: 0 }}
-      animate={{ scale: 1, opacity: 1 }}
-      whileHover={{ scale: 1.1 }}
-      className="absolute z-20 cursor-pointer"
+      animate={{ scale: 1, opacity: isLive ? 1 : 0.45 }}
+      whileHover={isLive ? { scale: 1.1 } : undefined}
+      className={`absolute z-20 ${isLive ? 'cursor-pointer' : 'cursor-not-allowed grayscale'}`}
       style={{ top: position.top, left: position.left }}
       onClick={(e) => {
         e.stopPropagation();
+        if (!isLive) {
+          toast.info(`${category.label} is coming soon! Currently Academic, Personal, Tech & Creative are live.`);
+          return;
+        }
         onClick();
       }}
     >
       <div className="relative group flex flex-col items-center">
         {/* Shadow/Ring Effect */}
-        <div 
-          className={`absolute -inset-2 rounded-full blur-sm transition-opacity duration-300 ${isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-40'}`}
-          style={{ backgroundColor: category.color }}
-        />
+        {isLive && (
+          <div 
+            className={`absolute -inset-2 rounded-full blur-sm transition-opacity duration-300 ${isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-40'}`}
+            style={{ backgroundColor: pinColor }}
+          />
+        )}
         
         {/* Marker Body */}
         <div 
           className={`relative w-8 h-8 sm:w-12 sm:h-12 rounded-full flex items-center justify-center border-2 border-white shadow-lg transition-all duration-300 ${isSelected ? 'scale-110 shadow-xl' : ''}`}
-          style={{ backgroundColor: category.color }}
+          style={{ backgroundColor: pinColor }}
         >
           <Icon className="w-4 h-4 sm:w-6 sm:h-6 text-white" strokeWidth={2.5} />
           
           {/* Bottom Pointer */}
           <div 
             className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 sm:w-3 sm:h-3 rotate-45 border-r-2 border-b-2 border-white shadow-md"
-            style={{ backgroundColor: category.color }}
+            style={{ backgroundColor: pinColor }}
           />
         </div>
 
         {/* Label - visible on mobile if selected, or on hover */}
         <div className={`mt-2 bg-white/90 backdrop-blur-md px-2 py-0.5 rounded-full shadow-sm whitespace-nowrap text-[9px] sm:text-[10px] font-extrabold text-slate-700 transition-opacity duration-300 ${isSelected ? 'opacity-100' : 'opacity-0 sm:group-hover:opacity-100'}`}>
-          {category.label}
+          {category.label} {!isLive && '(Soon)'}
         </div>
       </div>
     </motion.div>
@@ -278,7 +287,7 @@ export default function CategoryMapExplorer() {
                        <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
                           {selectedCategory.emoji} Service
                        </span>
-                       {['academic_help', 'creative_services', 'personal_task', 'event_planning', 'trending'].includes(selectedCategory.value) && (
+                       {isCategoryLive(selectedCategory.value) && (
                          <span className="bg-red-500 text-white text-[10px] px-2 py-0.5 rounded-full animate-pulse uppercase tracking-wider font-black shadow-sm">
                            Live
                          </span>

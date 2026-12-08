@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
 import { toast } from 'sonner';
-import { categories } from '@/lib/categories';
+import { categories, isCategoryLive } from '@/lib/categories';
 import { Loader2, BrainCircuit, BellRing, Target, Activity, Zap, ShieldAlert, MapPin } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 export default function SettingsPage() {
@@ -265,15 +265,22 @@ export default function SettingsPage() {
                         <p className="text-xs text-muted-foreground mb-3 leading-relaxed">Tap to mute categories you're not interested in.</p>
                         <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto pr-2 custom-scrollbar">
                           {categories.map((cat) => {
+                            const isLive = isCategoryLive(cat.value);
                             const isMuted = preferences.muted_categories.includes(cat.value);
                             return (
                               <Badge 
                                 key={cat.value} 
-                                variant={isMuted ? "secondary" : "outline"}
-                                className={`cursor-pointer transition-all duration-200 py-1.5 px-3 ${isMuted ? 'opacity-50 grayscale bg-muted text-muted-foreground border-transparent' : 'hover:border-primary hover:bg-primary/5'}`}
-                                onClick={() => toggleMutedCategory(cat.value)}
+                                variant={isMuted || !isLive ? "secondary" : "outline"}
+                                className={`transition-all duration-200 py-1.5 px-3 ${
+                                  !isLive
+                                    ? 'opacity-35 grayscale cursor-not-allowed bg-muted text-muted-foreground border-transparent'
+                                    : isMuted
+                                      ? 'cursor-pointer opacity-50 grayscale bg-muted text-muted-foreground border-transparent'
+                                      : 'cursor-pointer hover:border-primary hover:bg-primary/5'
+                                }`}
+                                onClick={() => isLive && toggleMutedCategory(cat.value)}
                               >
-                                {isMuted ? '🔇 ' : ''}{cat.label}
+                                {isMuted && isLive ? '🔇 ' : ''}{cat.label}{!isLive ? ' (Soon)' : ''}
                               </Badge>
                             );
                           })}
