@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, MapPin, Clock, IndianRupee, User, Star, Upload, CheckCircle, CheckCircle2, ExternalLink, Navigation, MessageCircle, Phone, Loader2 } from 'lucide-react';
+import { ArrowLeft, MapPin, Clock, IndianRupee, User, Star, Upload, CheckCircle, CheckCircle2, ExternalLink, Navigation, MessageCircle, Phone, Loader2, CreditCard } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { toast } from 'sonner';
 import type { TaskWithAssignment, Rating } from '@/types/types';
@@ -577,6 +577,27 @@ export default function TaskDetailPage() {
               >
                 <Navigation className="mr-2 h-4 w-4" />
                 Track Bondhu Live
+              </Button>
+            </>
+          )}
+
+          {/* Direct Razorpay Pay button for task poster once task is accepted */}
+          {isPoster && (task.status === 'accepted' || task.status === 'in_progress') && (
+            <>
+              <Separator />
+              <Button
+                type="button"
+                onClick={() => {
+                  toast.info(`Opening Razorpay — enter ₹${task.amount} for this task`);
+                  window.open('https://razorpay.me/@bondhuapp', '_blank', 'noopener,noreferrer');
+                }}
+                className="w-full min-h-[48px] font-bold text-slate-950 hover:opacity-90 shadow-md transition-all"
+                style={{ backgroundColor: '#2bfe6b' }}
+                size="lg"
+              >
+                <CreditCard className="mr-2 h-5 w-5" />
+                Pay ₹{task.amount} via Razorpay
+                <ExternalLink className="ml-2 h-4 w-4" />
               </Button>
             </>
           )}
