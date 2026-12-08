@@ -10,8 +10,9 @@ export const isAdminEmail = (email: string | null | undefined): boolean => {
   return ADMIN_EMAILS.includes(email.toLowerCase().trim());
 };
 
-// Global freeze flag: set to false to allow all users to access Task Solve mode normally.
-export const IS_TASK_SOLVE_FROZEN = false;
+// Global freeze flag: Task Solve mode is temporarily frozen for regular users.
+// Strictly: ONLY admins can access Task Solve mode, accept tasks, and solve tasks!
+export const IS_TASK_SOLVE_FROZEN = true;
 
 /**
  * Check if a user can access Task Solve (Bondhu) mode and solve tasks.
