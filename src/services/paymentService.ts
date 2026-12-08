@@ -71,25 +71,17 @@ export const initiatePayment = async (
 
     // Create order via Edge Function
     const orderData = await createPaymentOrder(options.amount, taskId);
-    if (!orderData.orderId) {
+    if (!orderData) {
       return {
         success: false,
-        error: orderData.error || 'Failed to create payment order',
-      };
-    }
-
-    const razorpayKey = orderData.keyId || import.meta.env.VITE_RAZORPAY_KEY_ID;
-    if (!razorpayKey) {
-      return {
-        success: false,
-        error: 'Razorpay key is not configured',
+        error: 'Failed to create payment order',
       };
     }
 
     // Create payment promise
     return new Promise((resolve) => {
       const razorpayOptions = {
-        key: razorpayKey,
+        key: import.meta.env.VITE_RAZORPAY_KEY_ID,
         amount: orderData.amount, // Already in paise from backend
         currency: orderData.currency,
         name: options.name,
@@ -98,7 +90,7 @@ export const initiatePayment = async (
         prefill: options.prefill,
         notes: options.notes,
         theme: {
-          color: options.theme?.color || '#2bfe6b',
+          color: options.theme?.color || '#3A8B24',
         },
         handler: async function (response: any) {
           // Verify payment on backend
@@ -134,12 +126,6 @@ export const initiatePayment = async (
       };
 
       const razorpay = new window.Razorpay(razorpayOptions);
-      razorpay.on('payment.failed', function (response: any) {
-        resolve({
-          success: false,
-          error: response?.error?.description || 'Payment failed',
-        });
-      });
       razorpay.open();
     });
   } catch (error) {
@@ -157,7 +143,7 @@ export const initiatePayment = async (
 export const createPaymentOrder = async (
   amount: number,
   taskId: string
-): Promise<{ orderId?: string; amount?: number; currency?: string; keyId?: string; error?: string }> => {
+): Promise<{ orderId: string; amount: number; currency: string } | null> => {
   try {
     const { supabase } = await import('@/db/supabase');
     
@@ -167,33 +153,23 @@ export const createPaymentOrder = async (
     });
 
     if (error) {
-      let errorMsg = error.message;
-      try {
-        const text = await error?.context?.text?.();
-        if (text) {
-          const parsed = JSON.parse(text);
-          errorMsg = parsed?.error || text;
-        }
-      } catch {
-        // ignore JSON parse errors
-      }
-      console.error('Error creating payment order:', errorMsg);
-      return { error: errorMsg };
+      const errorMsg = await error?.context?.text?.();
+      console.error('Error creating payment order:', errorMsg || error.message);
+      throw new Error(errorMsg || error.message);
     }
 
     if (!data?.success) {
-      return { error: data?.error || 'Failed to create payment order' };
+      throw new Error(data?.error || 'Failed to create payment order');
     }
 
     return {
       orderId: data.orderId,
       amount: data.amount,
       currency: data.currency,
-      keyId: data.keyId,
     };
   } catch (error) {
     console.error('Error creating payment order:', error);
-    return { error: error instanceof Error ? error.message : 'Failed to create payment order' };
+    return null;
   }
 };
 
