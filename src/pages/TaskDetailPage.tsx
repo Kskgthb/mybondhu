@@ -31,8 +31,6 @@ export default function TaskDetailPage() {
   const [showChatDialog, setShowChatDialog] = useState(false);
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [completionCode, setCompletionCode] = useState<string | null>(null);
-  const [payClicked, setPayClicked] = useState(false);
-  const [markingPaid, setMarkingPaid] = useState(false);
 
   useEffect(() => {
     loadTaskDetails();
@@ -295,27 +293,6 @@ export default function TaskDetailPage() {
     }
   };
 
-  const handleMarkPosterPaymentDone = async () => {
-    if (!task || !user) return;
-
-    setMarkingPaid(true);
-    try {
-      const updated = await tasksApi.updateTask(task.id, {
-        payment_status: 'completed',
-      });
-      if (updated) {
-        setTask((prev) => (prev ? { ...prev, payment_status: 'completed' } : prev));
-      }
-      toast.success('Payment marked as done! Your 6-digit completion code is now visible.');
-      await loadTaskDetails();
-    } catch (error: any) {
-      console.error('❌ Error updating payment status:', error);
-      toast.error(error?.message || 'Failed to update payment status');
-    } finally {
-      setMarkingPaid(false);
-    }
-  };
-
   const canStartTask = task && user && task.assignment?.bondhu_id === user.id && task.status === 'accepted';
   const canCompleteTask = task && user && task.assignment?.bondhu_id === user.id && task.status === 'in_progress';
   const canRate = task && user && task.poster_id === user.id && task.status === 'completed' && !rating;
@@ -323,9 +300,6 @@ export default function TaskDetailPage() {
   const canChat = task && user && task.assignment?.bondhu_id && (task.status === 'accepted' || task.status === 'in_progress' || task.status === 'completed');
   const isBondhu = task && user && task.assignment?.bondhu_id === user.id;
   const isPoster = task && user && task.poster_id === user.id;
-  const isPosterPaymentDone = Boolean(
-    task && (task.payment_method === 'cash' || task.payment_status === 'completed' || task.payment_verified)
-  );
   const canConfirmPayment = task && user && task.poster_id === user.id && task.code_verified && !task.payment_verified && task.payment_method === 'online';
   
   const getChatUserName = () => {
@@ -607,56 +581,35 @@ export default function TaskDetailPage() {
             </>
           )}
 
-          {/* Task poster payment step -> once payment done, 6-digit completion code appears */}
+          {/* Direct Razorpay Pay button for task poster once task is accepted */}
           {isPoster && (task.status === 'accepted' || task.status === 'in_progress') && (
             <>
               <Separator />
-              {!isPosterPaymentDone ? (
-                <div className="space-y-3">
-                  <Button
-                    type="button"
-                    onClick={() => {
-                      setPayClicked(true);
-                      toast.info(`Opening Razorpay — enter ₹${task.amount} for this task`);
-                      window.open('https://razorpay.me/@bondhuapp', '_blank', 'noopener,noreferrer');
-                    }}
-                    className="w-full min-h-[48px] font-bold text-slate-950 hover:opacity-90 shadow-md transition-all"
-                    style={{ backgroundColor: '#2bfe6b' }}
-                    size="lg"
-                  >
-                    <CreditCard className="mr-2 h-5 w-5" />
-                    Pay ₹{task.amount} via Razorpay
-                    <ExternalLink className="ml-2 h-4 w-4" />
-                  </Button>
+              <Button
+                type="button"
+                onClick={() => {
+                  toast.info(`Opening Razorpay — enter ₹${task.amount} for this task`);
+                  window.open('https://razorpay.me/@bondhuapp', '_blank', 'noopener,noreferrer');
+                }}
+                className="w-full min-h-[48px] font-bold text-slate-950 hover:opacity-90 shadow-md transition-all"
+                style={{ backgroundColor: '#2bfe6b' }}
+                size="lg"
+              >
+                <CreditCard className="mr-2 h-5 w-5" />
+                Pay ₹{task.amount} via Razorpay
+                <ExternalLink className="ml-2 h-4 w-4" />
+              </Button>
+            </>
+          )}
 
-                  <Button
-                    type="button"
-                    variant={payClicked ? 'default' : 'outline'}
-                    onClick={handleMarkPosterPaymentDone}
-                    disabled={markingPaid}
-                    className="w-full min-h-[44px]"
-                  >
-                    {markingPaid ? (
-                      <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Verifying Payment...
-                      </>
-                    ) : (
-                      <>
-                        <CheckCircle2 className="mr-2 h-4 w-4" />
-                        Payment Done — Show 6-Digit Code
-                      </>
-                    )}
-                  </Button>
-                </div>
-              ) : (
-                completionCode && (
-                  <CompletionCodeDisplay
-                    code={completionCode}
-                    taskTitle={task.title}
-                  />
-                )
-              )}
+          {/* Show completion code to task poster when task is accepted or in progress */}
+          {isPoster && completionCode && (task.status === 'accepted' || task.status === 'in_progress') && (
+            <>
+              <Separator />
+              <CompletionCodeDisplay
+                code={completionCode}
+                taskTitle={task.title}
+              />
             </>
           )}
 
