@@ -1,5 +1,8 @@
 import { supabase } from './supabase';
 import { canSolveTasks, IS_TASK_SOLVE_FROZEN } from '@/config/adminConfig';
+
+const SAFE_ASSIGNMENT_COLUMNS =
+  'id, task_id, bondhu_id, status, accepted_at, started_at, completed_at, code_generated_at, proof_url, created_at' as const;
 import type {
   Profile,
   Task,
@@ -292,7 +295,7 @@ export const tasksApi = {
           .from('tasks')
           .select(`
             *,
-            assignment:task_assignments(*),
+            assignment:task_assignments(id, task_id, bondhu_id, status, accepted_at, started_at, completed_at, code_generated_at, proof_url, created_at),
             bondhu:task_assignments(bondhu:profiles(*))
           `)
           .eq('id', taskId)
@@ -323,7 +326,7 @@ export const tasksApi = {
   async getMyTasks(userId: string, status?: string, page = 0, pageSize = 20): Promise<TaskWithFullInfo[]> {
     let query = supabase
       .from('tasks')
-      .select('*, assignment:task_assignments(*), rating:ratings(*)')
+      .select('*, assignment:task_assignments(id, task_id, bondhu_id, status, accepted_at, started_at, completed_at, code_generated_at, proof_url, created_at), rating:ratings(*)')
       .eq('poster_id', userId)
       .order('created_at', { ascending: false });
 
@@ -396,14 +399,42 @@ export const tasksApi = {
   async getCompletionCode(taskId: string, retries = 3): Promise<string | null> {
     for (let attempt = 1; attempt <= retries; attempt++) {
       try {
-        const { data, error } = await supabase
-          .from('task_assignments')
-          .select('completion_code')
-          .eq('task_id', taskId)
-          .maybeSingle();
+        const { data, error } = await supabase.rpc('get_task_completion_code', {
+          p_task_id: taskId,
+        });
 
-        if (error) throw error;
-        return data?.completion_code || null;
+        if (!error) {
+          return (data as string | null) || null;
+        }
+
+        // Only fall back when the RPC function hasn't been deployed yet,
+        // and still strictly verify payment status on the task before reading.
+        if (error.code === '42883' || error.code === 'PGRST202' || error.message?.includes('does not exist')) {
+          const { data: taskRow } = await supabase
+            .from('tasks')
+            .select('payment_method, payment_status, payment_verified')
+            .eq('id', taskId)
+            .maybeSingle();
+
+          const isPaid =
+            taskRow &&
+            (taskRow.payment_method === 'cash' ||
+              taskRow.payment_status === 'completed' ||
+              taskRow.payment_verified);
+
+          if (!isPaid) return null;
+
+          const { data: assignmentRow, error: assignErr } = await supabase
+            .from('task_assignments')
+            .select('completion_code')
+            .eq('task_id', taskId)
+            .maybeSingle();
+
+          if (assignErr) throw assignErr;
+          return assignmentRow?.completion_code || null;
+        }
+
+        throw error;
       } catch (error) {
         console.error(`Attempt ${attempt}/${retries} failed to load completion code:`, error);
         if (attempt === retries) throw error;
@@ -602,14 +633,7 @@ export const assignmentsApi = {
   },
 
   async getCompletionCode(taskId: string): Promise<string | null> {
-    const { data, error } = await supabase
-      .from('task_assignments')
-      .select('completion_code')
-      .eq('task_id', taskId)
-      .maybeSingle();
-
-    if (error) throw error;
-    return data?.completion_code || null;
+    return tasksApi.getCompletionCode(taskId, 1);
   },
 
   async updateCompletionProof(taskId: string, bondhuId: string, proofUrl: string): Promise<void> {
@@ -626,7 +650,7 @@ export const assignmentsApi = {
     let query = supabase
       .from('task_assignments')
       .select(`
-        *,
+        id, task_id, bondhu_id, status, accepted_at, started_at, completed_at, code_generated_at, proof_url, created_at,
         task:tasks(*)
       `)
       .eq('bondhu_id', bondhuId)
@@ -642,23 +666,26 @@ export const assignmentsApi = {
     
     if (!Array.isArray(data)) return [];
     
-    return data.map(item => ({
-      ...item.task,
-      assignment: item,
-      bondhu: null,
-    })) as TaskWithAssignment[];
+    return data.map(item => {
+      const taskObj = Array.isArray(item.task) ? item.task[0] : item.task;
+      return {
+        ...taskObj,
+        assignment: { ...item, completion_code: null },
+        bondhu: null,
+      };
+    }) as unknown as TaskWithAssignment[];
   },
 
   async getAssignment(taskId: string, bondhuId: string): Promise<TaskAssignment | null> {
     const { data, error } = await supabase
       .from('task_assignments')
-      .select('*')
+      .select(SAFE_ASSIGNMENT_COLUMNS)
       .eq('task_id', taskId)
       .eq('bondhu_id', bondhuId)
       .maybeSingle();
 
     if (error) throw error;
-    return data;
+    return data ? ({ ...data, completion_code: null } as unknown as TaskAssignment) : null;
   },
 
   async getByBondhuWithProof(bondhuId: string, limit = 20): Promise<any[]> {

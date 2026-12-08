@@ -95,10 +95,10 @@ export default function TrackBondhu() {
       }
       setTask(taskData);
 
-      // Get assignment details
+      // Get assignment details (without completion_code)
       const { data: assignmentData } = await supabase
         .from('task_assignments')
-        .select('*')
+        .select('id, task_id, bondhu_id, status, accepted_at, started_at, completed_at, code_generated_at, proof_url, created_at')
         .eq('task_id', taskId)
         .in('status', ['accepted', 'in_progress'])
         .maybeSingle();
@@ -108,7 +108,7 @@ export default function TrackBondhu() {
         navigate(`/task/${taskId}`);
         return;
       }
-      setAssignment(assignmentData);
+      setAssignment({ ...assignmentData, completion_code: null });
 
       // Get Bondhu profile and location
       const bondhuProfile = await profilesApi.getProfile(assignmentData.bondhu_id);

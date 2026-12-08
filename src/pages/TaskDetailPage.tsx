@@ -18,6 +18,7 @@ import CompletionCodeInput from '@/components/task/CompletionCodeInput';
 import PaymentQRCode from '@/components/payment/PaymentQRCode';
 import ImageLightbox from '@/components/ui/image-lightbox';
 import { getCategoryLabel, getCategoryIcon } from '@/lib/categories';
+import { initiatePayment } from '@/services/paymentService';
 
 export default function TaskDetailPage() {
   const { taskId } = useParams<{ taskId: string }>();
@@ -31,6 +32,7 @@ export default function TaskDetailPage() {
   const [showChatDialog, setShowChatDialog] = useState(false);
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [completionCode, setCompletionCode] = useState<string | null>(null);
+  const [paymentLoading, setPaymentLoading] = useState(false);
 
   useEffect(() => {
     loadTaskDetails();
@@ -119,8 +121,19 @@ export default function TaskDetailPage() {
       
       setRating(ratingData);
 
-      // Load completion code if task is accepted, in progress, or completed
-      if (taskData && (taskData.status === 'accepted' || taskData.status === 'in_progress' || taskData.status === 'completed')) {
+      // Only fetch completion code once payment is verified/completed (or for cash tasks)
+      const isPaidForCode = Boolean(
+        taskData &&
+        (taskData.payment_method === 'cash' ||
+          taskData.payment_status === 'completed' ||
+          taskData.payment_verified)
+      );
+
+      if (
+        taskData &&
+        isPaidForCode &&
+        (taskData.status === 'accepted' || taskData.status === 'in_progress' || taskData.status === 'completed')
+      ) {
         // Retry logic for completion code
         for (let attempt = 1; attempt <= 3; attempt++) {
           try {
@@ -130,9 +143,7 @@ export default function TaskDetailPage() {
           } catch (error) {
             console.error(`Attempt ${attempt}/3 failed to load completion code:`, error);
             if (attempt === 3) {
-              // Don't fail completely, just log the error
               console.error('Failed to load completion code after 3 attempts');
-              // Don't show error toast on background updates
               if (isInitialLoad) {
                 toast.error('Failed to load completion code. Please refresh.');
               }
@@ -140,6 +151,8 @@ export default function TaskDetailPage() {
             await new Promise(resolve => setTimeout(resolve, 500 * attempt));
           }
         }
+      } else {
+        setCompletionCode(null);
       }
     } catch (error) {
       console.error('Error loading task:', error);
@@ -293,6 +306,48 @@ export default function TaskDetailPage() {
     }
   };
 
+  const handleRazorpayPay = async () => {
+    if (!task || !user) return;
+
+    setPaymentLoading(true);
+    try {
+      const result = await initiatePayment(
+        {
+          amount: task.amount,
+          name: 'BondhuApp',
+          description: task.title,
+          prefill: {
+            name: profile?.full_name || profile?.username || undefined,
+            email: user.email || undefined,
+            contact: profile?.phone || undefined,
+          },
+          notes: {
+            task_id: task.id,
+            user_id: user.id,
+          },
+          theme: {
+            color: '#2bfe6b',
+          },
+        },
+        task.id
+      );
+
+      if (result.success) {
+        toast.success('Payment verified! Your 6-digit completion code is now unlocked.');
+        await loadTaskDetails();
+      } else if (result.error && result.error !== 'Payment cancelled by user') {
+        toast.error(result.error);
+      } else if (result.error === 'Payment cancelled by user') {
+        toast.info('Payment cancelled. Complete payment to unlock the 6-digit code.');
+      }
+    } catch (error: any) {
+      console.error('❌ Razorpay payment error:', error);
+      toast.error(error?.message || 'Payment failed');
+    } finally {
+      setPaymentLoading(false);
+    }
+  };
+
   const canStartTask = task && user && task.assignment?.bondhu_id === user.id && task.status === 'accepted';
   const canCompleteTask = task && user && task.assignment?.bondhu_id === user.id && task.status === 'in_progress';
   const canRate = task && user && task.poster_id === user.id && task.status === 'completed' && !rating;
@@ -300,6 +355,9 @@ export default function TaskDetailPage() {
   const canChat = task && user && task.assignment?.bondhu_id && (task.status === 'accepted' || task.status === 'in_progress' || task.status === 'completed');
   const isBondhu = task && user && task.assignment?.bondhu_id === user.id;
   const isPoster = task && user && task.poster_id === user.id;
+  const isPosterPaymentDone = Boolean(
+    task && (task.payment_method === 'cash' || task.payment_status === 'completed' || task.payment_verified)
+  );
   const canConfirmPayment = task && user && task.poster_id === user.id && task.code_verified && !task.payment_verified && task.payment_method === 'online';
   
   const getChatUserName = () => {
@@ -581,35 +639,39 @@ export default function TaskDetailPage() {
             </>
           )}
 
-          {/* Direct Razorpay Pay button for task poster once task is accepted */}
+          {/* Strictly gate 6-digit completion code behind server-verified Razorpay payment */}
           {isPoster && (task.status === 'accepted' || task.status === 'in_progress') && (
             <>
               <Separator />
-              <Button
-                type="button"
-                onClick={() => {
-                  toast.info(`Opening Razorpay — enter ₹${task.amount} for this task`);
-                  window.open('https://razorpay.me/@bondhuapp', '_blank', 'noopener,noreferrer');
-                }}
-                className="w-full min-h-[48px] font-bold text-slate-950 hover:opacity-90 shadow-md transition-all"
-                style={{ backgroundColor: '#2bfe6b' }}
-                size="lg"
-              >
-                <CreditCard className="mr-2 h-5 w-5" />
-                Pay ₹{task.amount} via Razorpay
-                <ExternalLink className="ml-2 h-4 w-4" />
-              </Button>
-            </>
-          )}
-
-          {/* Show completion code to task poster when task is accepted or in progress */}
-          {isPoster && completionCode && (task.status === 'accepted' || task.status === 'in_progress') && (
-            <>
-              <Separator />
-              <CompletionCodeDisplay
-                code={completionCode}
-                taskTitle={task.title}
-              />
+              {!isPosterPaymentDone ? (
+                <Button
+                  type="button"
+                  onClick={handleRazorpayPay}
+                  disabled={paymentLoading}
+                  className="w-full min-h-[48px] font-bold text-slate-950 hover:opacity-90 shadow-md transition-all"
+                  style={{ backgroundColor: '#2bfe6b' }}
+                  size="lg"
+                >
+                  {paymentLoading ? (
+                    <>
+                      <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                      Opening Razorpay...
+                    </>
+                  ) : (
+                    <>
+                      <CreditCard className="mr-2 h-5 w-5" />
+                      Pay ₹{task.amount} via Razorpay
+                    </>
+                  )}
+                </Button>
+              ) : (
+                completionCode && (
+                  <CompletionCodeDisplay
+                    code={completionCode}
+                    taskTitle={task.title}
+                  />
+                )
+              )}
             </>
           )}
 
