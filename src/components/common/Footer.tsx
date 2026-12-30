@@ -96,6 +96,9 @@ const Footer: React.FC = () => {
               <li>
                 <Link to="/privacy-policy" className="text-white/80 hover:text-white transition-colors text-sm font-medium">Privacy Policy</Link>
               </li>
+              <li>
+                <Link to="/delete-account" className="text-white/80 hover:text-white transition-colors text-sm font-medium">Delete Account</Link>
+              </li>
             </ul>
           </div>
 
@@ -132,10 +135,12 @@ const Footer: React.FC = () => {
         {/* Bottom Section */}
         <div className="flex flex-col-reverse lg:flex-row items-center justify-between pt-8 border-t border-white/20 gap-6">
           <div className="flex flex-col sm:flex-row items-center gap-4 text-sm text-white/80 text-center sm:text-left">
-            <div className="flex gap-4">
+            <div className="flex flex-wrap justify-center gap-4">
               <Link to="/terms-of-service" className="hover:text-white transition-colors">Terms & Conditions</Link>
               <span>|</span>
               <Link to="/privacy-policy" className="hover:text-white transition-colors">Privacy Policy</Link>
+              <span>|</span>
+              <Link to="/delete-account" className="hover:text-white transition-colors">Delete Account</Link>
             </div>
             <span className="hidden sm:inline">|</span>
             <span>© Copyright {currentYear} BONDHUAPP PRIVATE LIMITED | All Rights Reserved.</span>

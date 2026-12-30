@@ -35,6 +35,7 @@ const PUBLIC_PATHS = [
   '/auth/callback',
   '/terms-of-service',
   '/privacy-policy',
+  '/delete-account',
   '/404',
 ];
 

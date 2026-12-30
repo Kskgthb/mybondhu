@@ -19,6 +19,7 @@ import BondhuRegistration from './pages/registration/BondhuRegistration';
 import NotFound from './pages/NotFound';
 import TermsOfServicePage from './pages/TermsOfServicePage';
 import PrivacyPolicyPage from './pages/PrivacyPolicyPage';
+import DeleteAccountPage from './pages/DeleteAccountPage';
 
 interface RouteConfig {
   name: string;
@@ -48,6 +49,7 @@ const routes: RouteConfig[] = [
   { name: 'Settings',              path: '/settings',                  element: <SettingsPage /> },
   { name: 'Terms of Service',      path: '/terms-of-service',          element: <TermsOfServicePage /> },
   { name: 'Privacy Policy',        path: '/privacy-policy',            element: <PrivacyPolicyPage /> },
+  { name: 'Delete Account',        path: '/delete-account',            element: <DeleteAccountPage /> },
   { name: 'Not Found',             path: '/404',                       element: <NotFound /> },
 ];
 
