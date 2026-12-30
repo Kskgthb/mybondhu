@@ -20,6 +20,7 @@ import NotFound from './pages/NotFound';
 import TermsOfServicePage from './pages/TermsOfServicePage';
 import PrivacyPolicyPage from './pages/PrivacyPolicyPage';
 import DeleteAccountPage from './pages/DeleteAccountPage';
+import ChildSafetyStandardsPage from './pages/ChildSafetyStandardsPage';
 
 interface RouteConfig {
   name: string;
@@ -47,10 +48,12 @@ const routes: RouteConfig[] = [
   { name: 'Notifications',         path: '/notifications',             element: <NotificationsPage /> },
   { name: 'Profile',               path: '/profile',                   element: <ProfilePage /> },
   { name: 'Settings',              path: '/settings',                  element: <SettingsPage /> },
-  { name: 'Terms of Service',      path: '/terms-of-service',          element: <TermsOfServicePage /> },
-  { name: 'Privacy Policy',        path: '/privacy-policy',            element: <PrivacyPolicyPage /> },
-  { name: 'Delete Account',        path: '/delete-account',            element: <DeleteAccountPage /> },
-  { name: 'Not Found',             path: '/404',                       element: <NotFound /> },
+  { name: 'Terms of Service',        path: '/terms-of-service',          element: <TermsOfServicePage /> },
+  { name: 'Privacy Policy',          path: '/privacy-policy',            element: <PrivacyPolicyPage /> },
+  { name: 'Delete Account',          path: '/delete-account',            element: <DeleteAccountPage /> },
+  { name: 'Child Safety Standards',  path: '/child-safety-standards',    element: <ChildSafetyStandardsPage /> },
+  { name: 'Child Safety',            path: '/child-safety',              element: <ChildSafetyStandardsPage /> },
+  { name: 'Not Found',               path: '/404',                       element: <NotFound /> },
 ];
 
 export default routes;

@@ -97,6 +97,9 @@ const Footer: React.FC = () => {
                 <Link to="/privacy-policy" className="text-white/80 hover:text-white transition-colors text-sm font-medium">Privacy Policy</Link>
               </li>
               <li>
+                <Link to="/child-safety-standards" className="text-white/80 hover:text-white transition-colors text-sm font-medium">Child Safety Standards</Link>
+              </li>
+              <li>
                 <Link to="/delete-account" className="text-white/80 hover:text-white transition-colors text-sm font-medium">Delete Account</Link>
               </li>
             </ul>
@@ -139,6 +142,8 @@ const Footer: React.FC = () => {
               <Link to="/terms-of-service" className="hover:text-white transition-colors">Terms & Conditions</Link>
               <span>|</span>
               <Link to="/privacy-policy" className="hover:text-white transition-colors">Privacy Policy</Link>
+              <span>|</span>
+              <Link to="/child-safety-standards" className="hover:text-white transition-colors">Child Safety Standards</Link>
               <span>|</span>
               <Link to="/delete-account" className="hover:text-white transition-colors">Delete Account</Link>
             </div>
