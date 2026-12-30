@@ -36,7 +36,6 @@ const PUBLIC_PATHS = [
   '/terms-of-service',
   '/privacy-policy',
   '/delete-account',
-  '/child-safety-standards',
   '/child-safety',
   '/404',
 ];

@@ -51,8 +51,7 @@ const routes: RouteConfig[] = [
   { name: 'Terms of Service',        path: '/terms-of-service',          element: <TermsOfServicePage /> },
   { name: 'Privacy Policy',          path: '/privacy-policy',            element: <PrivacyPolicyPage /> },
   { name: 'Delete Account',          path: '/delete-account',            element: <DeleteAccountPage /> },
-  { name: 'Child Safety Standards',  path: '/child-safety-standards',    element: <ChildSafetyStandardsPage /> },
-  { name: 'Child Safety',            path: '/child-safety',              element: <ChildSafetyStandardsPage /> },
+  { name: 'Child Safety Standards',  path: '/child-safety',              element: <ChildSafetyStandardsPage /> },
   { name: 'Not Found',               path: '/404',                       element: <NotFound /> },
 ];
 
